@@ -4,7 +4,7 @@
  * Plugin URI:        https://github.com/stam1966/fakeloi-polymeson
  * Update URI:        https://github.com/stam1966/fakeloi-polymeson
  * Description:       Φάκελοι και υποφάκελοι στη βιβλιοθήκη πολυμέσων, με μεταφορά και απόθεση. Οι διευθύνσεις των αρχείων δεν αλλάζουν. Μεταφέρει τους φακέλους από το FileBird.
- * Version:           1.1.0
+ * Version:           1.2.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Σταμάτης Κοκολόγος
@@ -20,7 +20,7 @@ require_once __DIR__ . '/includes/import.php';
 
 final class Fakeloi_Polymeson {
 
-	const VERSION = '1.1.0';
+	const VERSION = '1.2.0';
 	const TAX     = 'fakelos_polymeson';
 	const PAGE    = 'fakeloi-polymeson';
 	const NONCE   = 'fakeloi_polymeson';
@@ -28,6 +28,7 @@ final class Fakeloi_Polymeson {
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
+		add_action( 'wp_dashboard_setup', array( __CLASS__, 'dashboard' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), array( __CLASS__, 'action_links' ) );
 
 		foreach ( array( 'tree', 'save', 'delete', 'move' ) as $action ) {
@@ -452,6 +453,26 @@ final class Fakeloi_Polymeson {
 
 	public static function menu() {
 		add_media_page( 'Φάκελοι πολυμέσων', 'Φάκελοι', 'manage_options', self::PAGE, array( 'Fakeloi_Polymeson_Import', 'page' ) );
+	}
+
+	/** Πλαίσιο στην αρχική του πίνακα ελέγχου, όπως στα άλλα πρόσθετα του σχολείου. */
+	public static function dashboard() {
+		if ( current_user_can( 'manage_options' ) ) {
+			wp_add_dashboard_widget( 'fakeloi_polymeson', 'Φάκελοι πολυμέσων', array( __CLASS__, 'dashboard_box' ) );
+		}
+	}
+
+	public static function dashboard_box() {
+		echo Fakeloi_Polymeson_Updater::notice_html(); // phpcs:ignore WordPress.Security.EscapeOutput
+		$tree = self::tree();
+		$n    = count( $tree['folders'] );
+		echo '<p><strong>' . esc_html( ( 1 === $n ? '1 φάκελος' : $n . ' φάκελοι' ) . ' · ' . ( 1 === $tree['total'] ? '1 αρχείο' : $tree['total'] . ' αρχεία' ) ) . '</strong></p>';
+		if ( Fakeloi_Polymeson_Import::filebird_active() ) {
+			echo '<p>Το FileBird είναι ακόμη ενεργό. Οι φάκελοι εμφανίζονται στη βιβλιοθήκη αφού το απενεργοποιήσετε.</p>';
+		} elseif ( $n && $tree['none'] ) {
+			echo '<p>' . esc_html( 1 === $tree['none'] ? '1 αρχείο δεν είναι σε φάκελο.' : $tree['none'] . ' αρχεία δεν είναι σε φάκελο.' ) . '</p>';
+		}
+		echo '<p><a class="button" href="' . esc_url( admin_url( 'upload.php' ) ) . '">Άνοιγμα βιβλιοθήκης</a></p>';
 	}
 
 	public static function action_links( $links ) {
